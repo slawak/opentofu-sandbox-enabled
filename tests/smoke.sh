@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run against the three default binaries, with no cloud account or state.
+# Run against the full release, with no cloud account or state.
 set -euo pipefail
 unset CDPATH TF_CLI_ARGS TF_CLI_ARGS_plan TF_REATTACH_PROVIDERS TF_DATA_DIR TF_WORKSPACE
 cli=${1:-tofu}
@@ -9,9 +9,15 @@ providers=$(cd "${OUT_DIR:-$root/dist/tf-providers}" && pwd -P)
 export TF_CLI_CONFIG_FILE="$providers/.terraformrc" CHECKPOINT_DISABLE=1
 [[ -f $TF_CLI_CONFIG_FILE ]] || { echo "Missing $TF_CLI_CONFIG_FILE" >&2; exit 1; }
 
+catalog="$providers/providers.json"
+[[ -f $catalog ]] || catalog="$root/providers.json"
 work=$(mktemp -d "${TMPDIR:-/tmp}/provider-test.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
+# Exercise the same registry mix as a project with an existing Terraform lock file.
+jq -r '.[] | select(.source == "hashicorp/azurerm" or .source == "hashicorp/random") |
+  "provider \"registry.terraform.io/\(.source)\" {\n  version = \"\(.version)\"\n}"' \
+  "$catalog" > .terraform.lock.hcl
 cat > main.tf <<'HCL'
 resource "random_integer" "sample" {
   min = 1
@@ -38,9 +44,16 @@ for mode in forced fallback; do
     export PLUGIN_UNIX_SOCKET_DIR="$PWD/missing"
   fi
   export TF_LOG=DEBUG TF_LOG_PATH="$PWD/$mode.log"
+  # Request an AzureRM schema without configuring the provider or accessing Azure.
+  printf 'terraform {\n  required_providers {\n    azurerm = { source = "hashicorp/azurerm" }\n  }\n}\n' > azure.tf
+  "$cli" providers schema -json | jq -e '
+    .provider_schemas | to_entries |
+    any(.[]; (.key | endswith("/hashicorp/azurerm")) and
+        (.value.resource_schemas.azurerm_resource_group != null))' > /dev/null
+  rm azure.tf
   "$cli" plan -refresh=false -input=false -no-color > plan.txt
   grep -F 'Plan: 3 to add, 0 to change, 0 to destroy.' plan.txt
-  for name in random null local; do
+  for name in azurerm random null local; do
     if ! awk -v provider="terraform-provider-$name:" '
       index($0, provider) && /plugin address:/ && /network=tcp/ && /address=127\.0\.0\.1:/ { ok=1 }
       END { if (!ok) exit 1 }

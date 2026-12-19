@@ -1,0 +1,26 @@
+[
+  {
+    "source": "hashicorp/azurerm",
+    "repo": "hashicorp/terraform-provider-azurerm",
+    "version": "4.50.0",
+    "sha": "211156b6c9c3c4721a2a4631998a6bd08433a9ee"
+  },
+  {
+    "source": "hashicorp/random",
+    "repo": "hashicorp/terraform-provider-random",
+    "version": "3.7.2",
+    "sha": "bc2ddb552b4676d16997987a9bf2875c7b98d342"
+  },
+  {
+    "source": "hashicorp/null",
+    "repo": "hashicorp/terraform-provider-null",
+    "version": "3.2.3",
+    "sha": "285a12ea998235e1e5b1f3439e952fd03111ddc1"
+  },
+  {
+    "source": "hashicorp/local",
+    "repo": "hashicorp/terraform-provider-local",
+    "version": "2.5.2",
+    "sha": "ae86bec9e1479c5b391a87cfca6b2b7cb95ad02a"
+  }
+]
