@@ -49,7 +49,7 @@ jobs:
             mkdir "$arch"
             tar -C "$arch" -xzf "providers-linux-$arch.tar.gz"
             jq -es '.[0] == .[1]' providers.json "$arch/providers.json" >/dev/null
-            ./scripts/split.sh "$arch" . "$arch"
+            "$GITHUB_WORKSPACE"/scripts/split.sh "$arch" . "$arch"
           done
           files=(terraform-provider-*.tar.gz)
           test "${#files[@]}" -eq 8
