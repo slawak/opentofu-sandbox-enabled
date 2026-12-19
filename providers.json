@@ -8,8 +8,8 @@
   {
     "source": "hashicorp/random",
     "repo": "hashicorp/terraform-provider-random",
-    "version": "3.7.2",
-    "sha": "bc2ddb552b4676d16997987a9bf2875c7b98d342"
+    "version": "3.9.1",
+    "sha": "b59b1791a688fe2737b5b70ab05fdd0a4190190e"
   },
   {
     "source": "hashicorp/null",

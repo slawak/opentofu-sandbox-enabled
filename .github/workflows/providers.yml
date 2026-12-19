@@ -11,6 +11,7 @@ on:
       - scripts/upstream.py
       - scripts/configure.sh
       - scripts/package.sh
+      - scripts/split.sh
       - tests/release.sh
       - tests/smoke.sh
       - tests/test_upstream.py
@@ -21,8 +22,8 @@ on:
       channel:
         type: choice
         description: Base versions (ignored when exact versions are supplied)
-        options: [hpc, upstream]
-        default: hpc
+        options: [pinned, upstream]
+        default: pinned
 
       versions:
         type: string
@@ -34,13 +35,13 @@ permissions:
   contents: read
 
 jobs:
-  hpc:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.channel == 'hpc' || inputs.versions != '')
+  pinned:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.channel == 'pinned' || inputs.versions != '')
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
     with:
-      channel: ${{ inputs.versions != '' && 'custom' || 'hpc' }}
+      channel: ${{ inputs.versions != '' && 'custom' || 'pinned' }}
       versions: ${{ inputs.versions || '' }}
 
   upstream:

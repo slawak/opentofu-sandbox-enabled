@@ -11,6 +11,27 @@ arch=${TARGET_ARCH:?set TARGET_ARCH to amd64 or arm64}
 tar -C "$OUT_DIR" -xzf "dist/providers-linux-$arch.tar.gz"
 "$OUT_DIR/configure.sh"
 
+# Compare bytes with the full bundle so the CLI smoke tests below cover both.
+jq -er '.[] | [.source, .version] | @tsv' "$OUT_DIR/providers.json" > "$work/list"
+while IFS=$'\t' read -r source version; do
+  name=${source##*/}
+  binary="terraform-provider-$name"
+  one="$work/single $name"
+  mkdir "$one"
+  tar -C "$one" -xzf "dist/${binary}_${version}_linux_${arch}.tar.gz"
+  binaries=("$one"/terraform-provider-*)
+  notices=("$one"/notices/*)
+  [[ ${#binaries[@]} == 1 && ${#notices[@]} == 2 && ! -e $one/.terraformrc ]]
+  cmp "$one/$binary" "$OUT_DIR/$binary"
+  cmp "$one/notices/Go-LICENSE" "$OUT_DIR/notices/Go-LICENSE"
+  diff -r "$one/notices/$name" "$OUT_DIR/notices/$name"
+  jq -es --arg source "$source" '.[1] == (.[0] | map(select(.source == $source)))' \
+    "$OUT_DIR/providers.json" "$one/providers.json" >/dev/null
+  awk -F/ -v name="$name" '$NF == name' "$OUT_DIR/sources.txt" | cmp - "$one/sources.txt"
+  "$one/configure.sh"
+  awk -F'"' '/^    "/ { print $2 }' "$one/.terraformrc" | cmp - "$one/sources.txt"
+done < "$work/list"
+
 # Checksums from the publishers' signed 1.11.5 and 1.12.2 release manifests.
 case "$arch" in
   amd64)

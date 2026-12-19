@@ -1,4 +1,4 @@
-name: Publish a Linux provider bundle
+name: Publish Linux providers and bundles
 
 on:
   workflow_call:
@@ -41,9 +41,9 @@ jobs:
         shell: bash
         run: |
           case "$CHANNEL" in
-            hpc)
-              curl -fsSL --retry 3 https://raw.githubusercontent.com/slawak/hpc-azure/main/infra/.terraform.lock.hcl -o hpc.lock
-              python3 scripts/upstream.py providers.json --lock-file hpc.lock > selected.json ;;
+            pinned)
+              versions=$(jq -er 'map(.source + "=" + .version) | join(",")' providers.json)
+              python3 scripts/upstream.py providers.json --versions="$versions" > selected.json ;;
             upstream)
               python3 scripts/upstream.py providers.json > selected.json ;;
             custom)
@@ -51,7 +51,7 @@ jobs:
             *) exit 2 ;;
           esac
           catalog=$(jq -cS . selected.json)
-          digest=$({ echo "$catalog"; git ls-tree -r HEAD -- build-tcp-providers.sh scripts/package.sh scripts/configure.sh; } | sha256sum)
+          digest=$({ echo "$catalog"; git ls-tree -r HEAD -- build-tcp-providers.sh scripts/package.sh scripts/split.sh scripts/configure.sh; } | sha256sum)
           tag="$CHANNEL-${digest:0:16}"
           if [[ $CHANNEL == custom ]]; then tag="$tag-$GITHUB_RUN_ID"; fi
           echo "catalog=$catalog" >> "$GITHUB_OUTPUT"
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: providers-${{ inputs.channel }}-${{ matrix.arch }}
-          path: dist/providers-linux-${{ matrix.arch }}.tar.gz
+          path: dist/*.tar.gz
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -126,14 +126,20 @@ jobs:
           CATALOG: ${{ needs.resolve.outputs.catalog }}
         run: |
           echo "$CATALOG" | jq . > providers.json
-          files=(providers-linux-amd64.tar.gz providers-linux-arm64.tar.gz providers.json)
+          files=(providers.json)
+          for arch in amd64 arm64; do
+            files+=("providers-linux-$arch.tar.gz")
+            while IFS= read -r provider; do
+              files+=("terraform-provider-${provider}_linux_${arch}.tar.gz")
+            done < <(jq -r '.[] | (.source | split("/")[1]) + "_" + .version' providers.json)
+          done
           sha256sum "${files[@]}" > SHA256SUMS
-          if [[ $TAG == hpc-* ]]; then
+          if [[ $TAG == pinned-* ]]; then
             flags=(--latest)
-            echo "Pinned HPC provider bundle for Linux." > notes.md
+            echo "Pinned provider builds for Linux. Download one provider or the full bundle." > notes.md
           else
             flags=(--prerelease --latest=false)
-            echo "This optional bundle can differ from HPC pins. Set RELEASE_TAG=$TAG to opt in." > notes.md
+            echo "These versions may differ from the default catalog. Set RELEASE_TAG=$TAG to opt in." > notes.md
           fi
           {
             echo

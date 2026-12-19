@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build from an immutable provider catalog and produce a relocatable Linux archive.
+# Build once, then package the full bundle and the same providers individually.
 set -euo pipefail
 unset CDPATH
 cd "$(dirname "$0")/.."
@@ -19,3 +19,4 @@ test -s "$dir/sources.txt"
 rm "$dir/.terraformrc"
 # Never ship a temporary build path as an active development override.
 tar -C "$dir" -czf "dist/providers-linux-$arch.tar.gz" .
+./scripts/split.sh "$dir" dist "$arch"
