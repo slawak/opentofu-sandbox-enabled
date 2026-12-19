@@ -1,86 +1,132 @@
-# OpenTofu and Terraform providers for Linux sandboxes
+# Sandbox Providers
 
-Build providers that can start when the sandbox rejects Unix sockets with
-`listen unix … socket: operation not permitted`. The binaries try a Unix socket
-first and fall back to TCP on `127.0.0.1` if listener setup fails. Set
-`PLUGIN_FORCE_TCP=1` at runtime to go straight to TCP.
+Linux AMD64 and ARM64 provider builds for OpenTofu and Terraform. If starting a
+Unix socket fails with `listen unix … socket: operation not permitted`, the provider
+falls back to TCP on `127.0.0.1`. The CLI and automatic mutual TLS stay unchanged.
+Both processes need permission to use loopback.
 
-The sandbox must allow the CLI and its child processes to listen and connect
-on loopback. The patch leaves the CLI and automatic mutual TLS unchanged.
+[Setup and downloads](https://slawak.github.io/opentofu-sandbox-enabled/) ·
+[All releases](https://github.com/slawak/opentofu-sandbox-enabled/releases) ·
+[Agent guide](https://slawak.github.io/opentofu-sandbox-enabled/llms.txt) ·
+[Release index](https://slawak.github.io/opentofu-sandbox-enabled/releases.json)
 
-## Build and test
+## Install in a new session
 
-Use Bash, Git, awk and a Go toolchain that satisfies the selected providers
-(Go 1.22.7 or newer for the defaults). The build needs access to Git and Go
-module sources. Run these commands from the repository root.
+Check the versions in [the release manifest](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers.json)
+against your project. Download the [installer](install.sh), review it, and run it
+in Bash from your project directory. It selects the Linux architecture, verifies
+the archive against the release's SHA256SUMS, and prints the path to the generated
+config. You need curl, GNU tar and coreutils. No Go toolchain is required.
 
 ```bash
-./build-tcp-providers.sh
-./tests/smoke.sh tofu          # or ./tests/smoke.sh terraform
+url=https://slawak.github.io/opentofu-sandbox-enabled/install.sh
+setup=$(mktemp ./.provider-setup.XXXXXXXX) &&
+curl -fsSL "$url" -o "$setup" &&
+TF_CLI_CONFIG_FILE=$(bash "$setup") &&
+rm -f -- "$setup" &&
+export TF_CLI_CONFIG_FILE
+
+terraform validate            # or tofu validate -no-tests for HPC
 ```
 
-By default the script builds static Linux amd64 binaries for
-`hashicorp/random` v3.6.3, `hashicorp/null` v3.2.3 and `hashicorp/local` v2.5.2.
-Each is pinned to its upstream commit. The smoke test needs a Linux runtime
-matching the build and the chosen CLI on PATH. It runs two plans in a temporary
-directory, checks all three TCP handshakes, and never applies changes. One run
-forces TCP. The other sets a nonexistent socket directory to exercise fallback.
-
-## Use the binaries
-
-On the build machine, set the config path before changing to your project.
+The installer uses a private temporary directory, falling back to the project’s
+`.terraform` directory when no writable temporary directory exists. If temporary
+storage is mounted `noexec`, pass an empty executable directory as the first
+argument. For an older build, copy its exact tag from the releases list.
 
 ```bash
+TF_CLI_CONFIG_FILE=$(RELEASE_TAG="$tag" bash ./install.sh /path/to/empty-dir) &&
+export TF_CLI_CONFIG_FILE
+```
+
+For manual installation, download [AMD64](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz)
+or [ARM64](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-arm64.tar.gz)
+and [SHA256SUMS](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/SHA256SUMS).
+Verify with `sha256sum --check --ignore-missing SHA256SUMS` in the download
+directory. Extract into an empty folder and run its `configure.sh`. Export
+the absolute path it prints as `TF_CLI_CONFIG_FILE`. Repeat after moving the folder.
+
+## How updates work
+
+[GitHub Actions](https://github.com/slawak/opentofu-sandbox-enabled/actions/workflows/providers.yml)
+checks both sets of versions every Monday at 05:17 UTC and on build-related
+changes to `main`. Published bundles are retained under separate tags.
+The installer defaults to the latest HPC release. Select any other release
+by tag. Each bundle contains the exact versions and source commits.
+
+| Channel | Version selection | Publication |
+| --- | --- | --- |
+| HPC | [HPC's current dependency lock](https://github.com/slawak/hpc-azure/blob/main/infra/.terraform.lock.hcl) plus the other catalog pins | Default release |
+| Upstream | Newest stable `vX.Y.Z` tag of each registered provider, including major versions | Opt-in prerelease |
+| Custom | Exact requested versions plus remaining catalog pins | Opt-in prerelease with its own run ID |
+
+The two automatic checks skip bundles already published for the same provider
+commits and build scripts. A new locked provider needs a matching catalog entry.
+Missing versions or moved catalog tags stop the build. No changes are written
+to the HPC repository. A provider with an incompatible major version can still
+start successfully, so check project compatibility before switching releases.
+
+## Build a specific version
+
+Maintainers can open [Build and release providers](https://github.com/slawak/opentofu-sandbox-enabled/actions/workflows/providers.yml),
+choose **Run workflow** on `main`, and enter `azurerm=4.50.0,random=3.7.2`
+in **versions**. A nonempty list overrides the channel choice. The workflow
+builds a new custom release for both architectures, even if an earlier copy
+exists. It never replaces an older release.
+
+For local builds, use Bash, Git, jq, awk, Python 3 and a current Go toolchain
+that satisfies the selected providers. AzureRM needs several GB of RAM and
+scratch space. Run these commands from a clone of this repository.
+
+```bash
+mkdir -p dist
+python3 scripts/upstream.py providers.json --versions azurerm=4.50.0,random=3.7.2 > dist/selected.json
+PROVIDERS_FILE=dist/selected.json ./build-tcp-providers.sh
 export TF_CLI_CONFIG_FILE="$PWD/dist/tf-providers/.terraformrc"
-cd /path/to/your/project
-tofu plan                     # or terraform plan
 ```
 
-If a Unix listener can start but the CLI cannot connect to it, run
-`PLUGIN_FORCE_TCP=1 tofu plan`. Unset `TF_CLI_CONFIG_FILE` when you finish.
+To select from a project's lock file instead, replace the `--versions` option
+and its value with `--lock-file /path/to/.terraform.lock.hcl`. For the newest
+stable versions, omit both options. With no arguments or environment overrides,
+`./build-tcp-providers.sh` builds the checked-in [catalog](providers.json).
 
-To cross-compile for a separate Linux arm64 sandbox, set its final **absolute**
-path at build time. Copy the entire output directory, including the hidden
-`.terraformrc`, to that path.
+## Add a provider
+
+Run one command and commit the updated `providers.json` after reviewing the diff.
+The catalog drives compilation, weekly checks, CLI configuration and schema tests.
 
 ```bash
-TARGET_ARCH=arm64 OUT_DIR=dist/arm64 \
-  SANDBOX_PLUGIN_DIR=/workspace/tf-providers ./build-tcp-providers.sh
-
-# Inside the sandbox, from your project directory
-TF_CLI_CONFIG_FILE=/workspace/tf-providers/.terraformrc tofu plan
+python3 scripts/upstream.py providers.json --add hashicorp/time=0.13.1 --write
 ```
 
-## Choose providers
+For a third-party provider include `--repo owner/repository`. For an existing
+entry use `--versions name=X.Y.Z --write`. Catalog providers need a unique type,
+a public GitHub repository, stable `vX.Y.Z` tags, a root Go main package,
+a root LICENSE and a supported HashiCorp go-plugin listener. Review the
+provider's license before distributing binaries.
 
-Each quoted argument specifies `source|git-url|ref|package`. Arguments replace
-the default list. Use a remote URL or absolute Git repository path, a commit
-SHA, tag or branch, and an optional Go main package (default `.`).
+For one-off builds you can supply quoted `source|git-url|ref|package` arguments.
+These replace the catalog. An omitted package defaults to `.`.
 
 ```bash
-./build-tcp-providers.sh \
-  'hashicorp/random|https://github.com/hashicorp/terraform-provider-random.git|v3.6.3|.' \
-  'hashicorp/local|https://github.com/hashicorp/terraform-provider-local.git|v2.5.2'
+./build-tcp-providers.sh 'hashicorp/random|https://github.com/hashicorp/terraform-provider-random.git|v3.7.2|.'
 ```
 
-Use the same source address as your project's `required_providers`. A two-part
-address uses each CLI's default registry. Fully qualified addresses are supported.
-Provider types must be unique because the executables share a directory.
+## Verification and limitations
 
-The builder copies the Go-selected `github.com/hashicorp/go-plugin` module
-into temporary storage, patches `serverListener`, and verifies that the binary
-links that copy. It rejects existing module replacements and unfamiliar
-listener signatures. Set `WORK_DIR` to choose where temporary checkouts live.
-Use a dedicated `OUT_DIR` because the script replaces matching files there.
-
-## Development use
-
+- The builder patches a disposable copy of the selected go-plugin sources,
+  including vendored dependencies, and checks the linked module. To produce a
+  relocatable archive, run `TARGET_ARCH=amd64 ./scripts/package.sh` or use
+  `arm64`. Test it on a matching Linux host with `TARGET_ARCH=amd64 ./tests/release.sh`.
+  The tests request every provider schema, check forced and fallback TCP
+  handshakes, and run local-only plans with both CLIs.
 - [OpenTofu](https://opentofu.org/docs/cli/config/config-file/) and
   [Terraform](https://developer.hashicorp.com/terraform/cli/config/config-file)
   development overrides bypass normal provider version and checksum checks.
-  Build only trusted revisions and match the versions in your project.
-- Keep your dependency lock file. Projects with backends, modules or other
-  providers can still need `init`. Initialize those dependencies normally before
-  enabling overrides. The smoke test needs no registry downloads or credentials.
-- This changes provider startup only. Registry, backend and cloud API access
-  still depend on the sandbox's network policy.
+  Use only trusted builds. Keep your lock file. Initialize backends, modules
+  and non-overridden providers normally before enabling the overrides.
+- If the listener starts but the CLI cannot connect, try `PLUGIN_FORCE_TCP=1`.
+  Cloud API and registry access still depend on the sandbox's network policy.
+  Restore the previous config or run `unset TF_CLI_CONFIG_FILE` when done.
+- The HPC module uses Terraform-specific mock tests. Use `terraform test` to
+  run those tests and `tofu validate -no-tests` to validate the module in OpenTofu.

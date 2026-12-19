@@ -30,7 +30,13 @@ if (( $# )); then
   (( ${#entries[@]} == 0 )) || die "destination must be empty: $dest"
 fi
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/providers-download.XXXXXXXX")
+tmp=${TMPDIR:-/tmp}
+# Some hosted workspaces have no /tmp. Keep the fallback under the project cache.
+if [[ ! -d $tmp || ! -w $tmp ]]; then
+  tmp="$PWD/.terraform"
+  mkdir -p -- "$tmp"
+fi
+work=$(mktemp -d "$tmp/providers-download.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 archive="providers-linux-$arch.tar.gz"
 for file in SHA256SUMS "$archive"; do
@@ -46,7 +52,7 @@ awk -v file="$archive" '
   || die "missing, ambiguous or incorrect checksum for $archive"
 
 if (( $# == 0 )); then
-  dest=$(mktemp -d "${TMPDIR:-/tmp}/tf-providers.XXXXXXXX")
+  dest=$(mktemp -d "$tmp/tf-providers.XXXXXXXX")
 fi
 tar --no-same-owner --no-same-permissions --keep-old-files -xzf "$work/$archive" -C "$dest"
 (cd -- "$dest" && ./configure.sh)

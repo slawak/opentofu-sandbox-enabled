@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download Linux OpenTofu and Terraform providers patched for loopback TCP when listen unix fails with operation not permitted. Includes AzureRM and Random.">
+  <title>Sandbox Providers · OpenTofu and Terraform over TCP</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="alternate" href="releases.json" type="application/json">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><nav class="wrap" aria-label="Main">
+    <a class="brand" href="./"><img src="icon.svg" width="34" height="34" alt="">Sandbox Providers</a>
+    <a class="wide" href="#help">Troubleshooting</a>
+    <a href="llms.txt">For agents</a>
+    <a href="https://github.com/slawak/opentofu-sandbox-enabled">GitHub <span aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></span></a>
+  </nav></header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow"><i></i> Linux &nbsp;/&nbsp; AMD64 + ARM64</div>
+        <h1>No Unix sockets?<br><span>Use loopback TCP.</span></h1>
+        <p>Run OpenTofu and Terraform in restricted Linux sandboxes. These providers fall back to <code>127.0.0.1</code> when Unix socket setup fails. Keep your existing CLI.</p>
+      </div>
+      <svg class="diagram" viewBox="0 0 480 245" role="img" aria-label="The CLI connects to the provider through loopback TCP when a Unix socket is blocked.">
+        <defs>
+          <pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r=".9" fill="#b9c9c4"/></pattern>
+          <g id="plus" stroke="#90a69d" stroke-width="1.25"><path d="M-5 0H5 M0 -5V5"/></g>
+        </defs>
+        <rect x="4" y="4" width="472" height="237" fill="url(#grid)"/>
+        <use href="#plus" x="7" y="7"/><use href="#plus" x="469" y="7"/><use href="#plus" x="7" y="231"/><use href="#plus" x="469" y="231"/>
+        <g fill="none" stroke-width="2.6">
+          <path stroke="#b09b89" stroke-dasharray="5 6" d="M110 109H148Q160 109 160 97V70Q160 58 172 58H308Q320 58 320 70V97Q320 109 332 109H370"/>
+          <path stroke="#067561" d="M110 137H148Q160 137 160 149V176Q160 188 172 188H308Q320 188 320 176V149Q320 137 332 137H370"/>
+          <path stroke="#067561" d="m272 182 7 6-7 6m-68-12-7 6 7 6"/>
+          <circle cx="240" cy="58" r="13" fill="#fff3eb" stroke="#b65432" stroke-width="1.7"/>
+          <path d="m235 53 10 10m0-10-10 10" stroke="#b65432"/>
+          <circle cx="240" cy="188" r="13" fill="#05725c" stroke="#05725c"/>
+          <path d="m234 188 4 4 8-9" stroke="#fff"/>
+        </g>
+        <g stroke="#183e36" stroke-width="1.75" stroke-linejoin="round">
+          <rect x="32" y="88" width="82" height="70" rx="9" fill="#bdcfc6"/>
+          <rect x="32" y="83" width="82" height="70" rx="9" fill="#fafff9"/>
+          <path d="M32 100H114"/><circle cx="43" cy="92" r="1"/><circle cx="50" cy="92" r="1"/>
+          <path d="m55 116 10 9-10 9m18 0h14" fill="none" stroke-width="3.5"/>
+          <path fill="#a2e3cc" d="m367 98 39-20 39 20v46l-39 21-39-21z"/>
+          <path fill="#def8ea" d="m367 98 39 21 39-21-39-20z"/>
+          <path fill="#47b793" d="m406 119 39-21v46l-39 21z"/>
+          <path d="m386 88 39 21v17l-7 4v-17l-39-21z" fill="#f8fff8"/>
+          <g fill="#f5faf6"><circle cx="114" cy="109" r="4"/><circle cx="114" cy="137" r="4"/><circle cx="367" cy="109" r="4"/><circle cx="367" cy="137" r="4"/></g>
+        </g>
+        <g font-size="13" font-weight="600" text-anchor="middle" fill="#153a32">
+          <text x="73" y="184">CLI</text><text x="406" y="184">Provider</text>
+          <text x="240" y="32" fill="#98432a">Unix socket</text>
+          <text x="240" y="219" fill="#00604d">TCP · 127.0.0.1</text>
+        </g>
+      </svg>
+    </section>
+    <section class="setup" aria-label="Get providers">
+      <div class="bundle">
+        <h2>Choose a release</h2>
+        <label for="release" class="sr">Release and provider versions</label>
+        <select id="release" disabled><option>Latest HPC release</option></select>
+        <div id="versions" aria-live="polite">Find the full version list in the release manifest.</div>
+        <div class="buttons">
+          <a id="amd64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz">↓ Linux AMD64</a>
+          <a id="arm64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-arm64.tar.gz">↓ Linux ARM64</a>
+        </div>
+        <div class="links">
+          <a id="checksums" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
+          <a id="manifest" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers.json">Manifest</a>
+          <a id="url" href="https://github.com/slawak/opentofu-sandbox-enabled/releases">Release notes <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a>
+        </div>
+      </div>
+      <div class="install">
+        <h2>Install in your sandbox</h2>
+        <p>Run in the project directory. The installer detects your CPU and checks the archive’s SHA-256 digest.</p>
+        <div class="terminal">
+          <div class="tools">
+            <button type="button" aria-pressed="true" id="tofu">OpenTofu</button>
+            <button type="button" aria-pressed="false" id="terraform">Terraform</button>
+            <button type="button" id="copy" aria-live="polite"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1"/><path d="M10 3V2H2v8h1"/></svg><span>Copy</span></button>
+          </div>
+          <pre tabindex="0"><code id="command">url=https://slawak.github.io/opentofu-sandbox-enabled/install.sh
+setup=$(mktemp ./.provider-setup.XXXXXXXX) &amp;&amp;
+curl -fsSL "$url" -o "$setup" &amp;&amp;
+TF_CLI_CONFIG_FILE=$(bash "$setup") &amp;&amp;
+export TF_CLI_CONFIG_FILE &amp;&amp;
+tofu validate -no-tests</code></pre>
+        </div>
+        <div class="links"><a href="install.sh">Inspect installer</a><a href="#manual">Manual setup</a><a id="permalink" href="./">Link to this setup <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a></div>
+      </div>
+    </section>
+    <p class="notice"><strong>Development use.</strong> Match your project’s lock file. Development overrides bypass normal provider version and checksum checks. Run <code>unset TF_CLI_CONFIG_FILE</code> when done.</p>
+    <section class="help" id="help">
+      <h2>Troubleshooting</h2>
+      <div>
+        <details id="manual"><summary>How do I install a downloaded archive?</summary>
+          <p>Check the archive against the SHA256SUMS file for the same release. Extract it into an empty directory, then run these commands from your Terraform project. Replace the example path with the extracted directory.</p>
+          <pre><code>TF_CLI_CONFIG_FILE=$(/path/to/providers/configure.sh) &amp;&amp;
+export TF_CLI_CONFIG_FILE</code></pre>
+          <p>Run <code>configure.sh</code> again if you move the folder. Preserve the executable bits and use a filesystem that permits running binaries.</p>
+        </details>
+        <details><summary>What if I still see “operation not permitted”?</summary>
+          <p>For <code>listen unix</code> errors, check that the current shell exports the generated config. If the socket binds but the client cannot connect, try <code>PLUGIN_FORCE_TCP=1 tofu validate -no-tests</code> or <code>PLUGIN_FORCE_TCP=1 terraform validate</code>.</p>
+          <p>The sandbox must allow processes to listen and connect on loopback. This patch leaves automatic mutual TLS and network permissions unchanged.</p>
+        </details>
+        <details><summary>Which provider versions should I use?</summary>
+          <p>Compare the selected versions with <code>.terraform.lock.hcl</code>. HPC releases follow the <a href="https://github.com/slawak/hpc-azure/blob/main/infra/.terraform.lock.hcl">HPC project lock file</a>. Upstream releases track stable provider tags and can include major upgrades. Historical bundles keep their own download links.</p>
+          <p>For missing versions, see <a href="https://github.com/slawak/opentofu-sandbox-enabled#build-a-specific-version">exact-version builds</a>. You can build locally without GitHub write access.</p>
+        </details>
+        <details><summary>Do I need to initialize my project?</summary>
+          <p>For projects using a remote backend, external modules or other providers, initialize those dependencies normally before enabling overrides. Keep the existing lock file. The OpenTofu command skips Terraform-specific test files. Use <code>terraform test</code> for those tests.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap"><span>Independent community builds</span><a href="releases.json">Release index (JSON)</a><a href="llms.txt">Agent guide <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a></div></footer>
+</body>
+</html>

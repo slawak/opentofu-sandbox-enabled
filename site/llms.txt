@@ -1,0 +1,33 @@
+# Sandbox Providers
+
+> Linux provider binaries for OpenTofu and Terraform when a provider fails with "listen unix ... socket: operation not permitted". The patched go-plugin listener falls back to TCP on 127.0.0.1. The CLI stays unchanged. Loopback bind and connect must be allowed.
+
+## Select the right build
+
+- [Machine-readable releases](https://slawak.github.io/opentofu-sandbox-enabled/releases.json) lists complete releases newest first. Each record includes tag, channel, published, providers, amd64, arm64, checksums, manifest and url. The providers object maps namespace/name to version. The latest field identifies the default HPC release.
+- [GitHub Releases](https://github.com/slawak/opentofu-sandbox-enabled/releases) contains the original archives and checksum files.
+- [Builds and manual requests](https://github.com/slawak/opentofu-sandbox-enabled/actions/workflows/providers.yml) accepts exact versions such as azurerm=4.50.0,random=3.7.2 from repository maintainers.
+- [Source and local build instructions](https://github.com/slawak/opentofu-sandbox-enabled) cover adding providers, custom builds and version tracking.
+
+Read the project's required_providers and .terraform.lock.hcl first. Compare all relevant exact versions with the release record. Choose a matching tag. HPC follows slawak/hpc-azure and includes additional catalog pins. Upstream tracks stable tags and may include major upgrades. Custom builds are explicit version requests. Development overrides bypass normal provider version and checksum checks. Do not remove the lock file or silently substitute another release.
+
+## Install on Linux
+
+The installer selects AMD64 for x86_64 or ARM64 for aarch64. It downloads the release and verifies its SHA-256 checksum, then unpacks to a private directory. Review the installer before running it. The CLI and project must already be available. In a Bash shell set RELEASE_TAG to the chosen tag, then run
+
+```bash
+url=https://slawak.github.io/opentofu-sandbox-enabled/install.sh
+setup=$(mktemp ./.provider-setup.XXXXXXXX) &&
+curl -fsSL "$url" -o "$setup" &&
+TF_CLI_CONFIG_FILE=$(RELEASE_TAG="${RELEASE_TAG:?Choose a release tag}" bash "$setup") &&
+rm -f -- "$setup" &&
+export TF_CLI_CONFIG_FILE
+```
+
+If temporary storage disallows executable files, pass an empty, executable workspace directory as the first argument to the installer. To use a manual download, verify it against the release's SHA256SUMS, extract into an empty directory, then run its configure.sh. Set TF_CLI_CONFIG_FILE to the absolute path it prints. Run configure.sh again after moving the directory.
+
+## Verify
+
+Run terraform validate or tofu validate -no-tests from the project directory. The latter skips Terraform-specific test syntax in the HPC repository. Use terraform test for its offline mocks. If the socket binds but the client cannot connect, set PLUGIN_FORCE_TCP=1 for the command. Do not disable sandbox protections or TLS. No infrastructure changes are needed to verify provider startup.
+
+Initialize any modules, backends or non-overridden providers normally before enabling overrides. No cloud credentials are bundled. These builds do not change outbound network access. Restore any prior TF_CLI_CONFIG_FILE setting or unset it when finished.

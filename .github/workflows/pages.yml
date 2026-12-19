@@ -1,0 +1,65 @@
+name: Publish sandbox guide
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - install.sh
+      - scripts/release_index.py
+      - tests/test_release_index.py
+      - tests/installer.sh
+      - .github/workflows/pages.yml
+  workflow_run:
+    workflows: ["Build and release providers", "Preserve AzureRM 4.50.0 from the initial build"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Index published assets from GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m unittest discover -s tests -p test_release_index.py
+          ./tests/installer.sh
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            | python3 scripts/release_index.py > site/releases.json
+          cp install.sh site/
+          node --check site/app.js
+          test -s site/index.html && test -s site/llms.txt
+          jq -er '"Indexed \(.releases | length) releases"' site/releases.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+  deploy:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
