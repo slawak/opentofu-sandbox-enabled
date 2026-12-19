@@ -40,6 +40,8 @@ jobs:
           gh api "$base" > release.json
           tag=$(jq -er '.tag_name' release.json)
           jq -e '.author.login == "github-actions[bot]" and (.assets | length == 4)' release.json >/dev/null || exit 0
+          mkdir downloads
+          cd downloads
           gh release download "$tag"
           echo "$SUMS  SHA256SUMS" | sha256sum -c
           sha256sum -c SHA256SUMS
