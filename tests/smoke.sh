@@ -9,8 +9,9 @@ providers=$(cd "${OUT_DIR:-$root/dist/tf-providers}" && pwd -P)
 export TF_CLI_CONFIG_FILE="$providers/.terraformrc" CHECKPOINT_DISABLE=1
 [[ -f $TF_CLI_CONFIG_FILE ]] || { echo "Missing $TF_CLI_CONFIG_FILE" >&2; exit 1; }
 
-catalog="$providers/providers.json"
+catalog=${PROVIDERS_FILE:-$providers/providers.json}
 [[ -f $catalog ]] || catalog="$root/providers.json"
+catalog=$(cd "$(dirname "$catalog")" && printf '%s/%s\n' "$PWD" "$(basename "$catalog")")
 work=$(mktemp -d "${TMPDIR:-/tmp}/provider-test.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -44,16 +45,16 @@ for mode in forced fallback; do
     export PLUGIN_UNIX_SOCKET_DIR="$PWD/missing"
   fi
   export TF_LOG=DEBUG TF_LOG_PATH="$PWD/$mode.log"
-  # Request an AzureRM schema without configuring the provider or accessing Azure.
-  printf 'terraform {\n  required_providers {\n    azurerm = { source = "hashicorp/azurerm" }\n  }\n}\n' > azure.tf
-  "$cli" providers schema -json | jq -e '
-    .provider_schemas | to_entries |
-    any(.[]; (.key | endswith("/hashicorp/azurerm")) and
-        (.value.resource_schemas.azurerm_resource_group != null))' > /dev/null
-  rm azure.tf
+  # Every catalog entry must serve its schema, without cloud authentication.
+  jq '{terraform: {required_providers: (map({key: (.source | split("/")[1]),
+       value: {source: .source}}) | from_entries)}}' "$catalog" > providers.tf.json
+  "$cli" providers schema -json | jq -e --slurpfile pins "$catalog" '
+    (.provider_schemas | keys | map(split("/")[1:] | join("/"))) as $loaded |
+    ($pins[0] | map(.source) - $loaded | length == 0)' > /dev/null
+  rm providers.tf.json
   "$cli" plan -refresh=false -input=false -no-color > plan.txt
   grep -F 'Plan: 3 to add, 0 to change, 0 to destroy.' plan.txt
-  for name in azurerm random null local; do
+  while IFS= read -r name; do
     if ! awk -v provider="terraform-provider-$name:" '
       index($0, provider) && /plugin address:/ && /network=tcp/ && /address=127\.0\.0\.1:/ { ok=1 }
       END { if (!ok) exit 1 }
@@ -61,6 +62,6 @@ for mode in forced fallback; do
       echo "Missing loopback TCP handshake for $name ($mode)" >&2
       exit 1
     fi
-  done
+  done < <(jq -r '.[].source | split("/")[1]' "$catalog")
   printf '%s passed in %s mode\n' "$cli" "$mode"
 done
