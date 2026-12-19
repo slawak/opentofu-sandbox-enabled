@@ -60,13 +60,23 @@
     </section>
     <section class="setup" aria-label="Get providers">
       <div class="bundle">
-        <h2>Choose a release</h2>
-        <label for="release" class="sr">Release and provider versions</label>
-        <select id="release" disabled><option>Latest HPC release</option></select>
-        <div id="versions" aria-live="polite">Find the full version list in the release manifest.</div>
-        <div class="buttons">
-          <a id="amd64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz">↓ Linux AMD64</a>
-          <a id="arm64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-arm64.tar.gz">↓ Linux ARM64</a>
+        <h2>Download for Linux</h2>
+        <div id="modes" role="group" aria-label="Download type" hidden>
+          <button type="button" id="individual" aria-pressed="false">Individual providers</button>
+          <button type="button" id="bundle" aria-pressed="true">Full bundle</button>
+        </div>
+        <div id="singles" hidden>
+          <p>Pick a provider and version for the install command, or download an archive directly.</p>
+          <div id="providers" role="radiogroup" aria-label="Provider to install"></div>
+        </div>
+        <div id="bundles">
+          <label for="release" class="sr">Release and provider versions</label>
+          <select id="release" disabled><option>Latest pinned release</option></select>
+          <div id="versions" aria-live="polite">Find the full version list in the release manifest.</div>
+          <div class="buttons">
+            <a id="amd64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz">↓ Linux AMD64</a>
+            <a id="arm64" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-arm64.tar.gz">↓ Linux ARM64</a>
+          </div>
         </div>
         <div class="links">
           <a id="checksums" href="https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
@@ -75,7 +85,7 @@
         </div>
       </div>
       <div class="install">
-        <h2>Install in your sandbox</h2>
+        <h2 id="target" aria-live="polite">Install the full bundle</h2>
         <p>Run in the project directory. The installer detects your CPU and checks the archive’s SHA-256 digest.</p>
         <div class="terminal">
           <div class="tools">
@@ -87,6 +97,7 @@
 setup=$(mktemp ./.provider-setup.XXXXXXXX) &amp;&amp;
 curl -fsSL "$url" -o "$setup" &amp;&amp;
 TF_CLI_CONFIG_FILE=$(bash "$setup") &amp;&amp;
+rm -f -- "$setup" &amp;&amp;
 export TF_CLI_CONFIG_FILE &amp;&amp;
 tofu validate -no-tests</code></pre>
         </div>
@@ -98,17 +109,21 @@ tofu validate -no-tests</code></pre>
       <h2>Troubleshooting</h2>
       <div>
         <details id="manual"><summary>How do I install a downloaded archive?</summary>
-          <p>Check the archive against the SHA256SUMS file for the same release. Extract it into an empty directory, then run these commands from your Terraform project. Replace the example path with the extracted directory.</p>
+          <p>Select the provider and version you downloaded, or the full bundle. Check the archive against the linked SHA256SUMS file. Extract it into an empty directory, then run these commands from your Terraform project. Replace the example path with the extracted directory.</p>
           <pre><code>TF_CLI_CONFIG_FILE=$(/path/to/providers/configure.sh) &amp;&amp;
 export TF_CLI_CONFIG_FILE</code></pre>
           <p>Run <code>configure.sh</code> again if you move the folder. Preserve the executable bits and use a filesystem that permits running binaries.</p>
+        </details>
+        <details><summary>Can I combine individual downloads?</summary>
+          <p>Extract each verified archive into its own directory. Run <code>configure.sh</code> in each one. Copy the provider address lines from those files into one <code>dev_overrides</code> block and point <code>TF_CLI_CONFIG_FILE</code> at that config. Each provider should point to its own directory.</p>
+          <p>Each installer run creates a separate config. If the full bundle matches your project, its installer configures all providers together.</p>
         </details>
         <details><summary>What if I still see “operation not permitted”?</summary>
           <p>For <code>listen unix</code> errors, check that the current shell exports the generated config. If the socket binds but the client cannot connect, try <code>PLUGIN_FORCE_TCP=1 tofu validate -no-tests</code> or <code>PLUGIN_FORCE_TCP=1 terraform validate</code>.</p>
           <p>The sandbox must allow processes to listen and connect on loopback. This patch leaves automatic mutual TLS and network permissions unchanged.</p>
         </details>
         <details><summary>Which provider versions should I use?</summary>
-          <p>Compare the selected versions with <code>.terraform.lock.hcl</code>. HPC releases follow the <a href="https://github.com/slawak/hpc-azure/blob/main/infra/.terraform.lock.hcl">HPC project lock file</a>. Upstream releases track stable provider tags and can include major upgrades. Historical bundles keep their own download links.</p>
+          <p>Match each version to <code>.terraform.lock.hcl</code>. Pinned builds follow the <a href="https://github.com/slawak/opentofu-sandbox-enabled/blob/main/providers.json">provider catalog</a>. Upstream builds follow stable tags and may include major upgrades. The version selectors include earlier releases.</p>
           <p>For missing versions, see <a href="https://github.com/slawak/opentofu-sandbox-enabled#build-a-specific-version">exact-version builds</a>. You can build locally without GitHub write access.</p>
         </details>
         <details><summary>Do I need to initialize my project?</summary>

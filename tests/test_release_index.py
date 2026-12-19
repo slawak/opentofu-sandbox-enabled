@@ -18,21 +18,21 @@ def release(tag, day=1, **overrides):
 
 
 class ReleaseIndexTests(unittest.TestCase):
-    def test_multiple_pages_preserve_history_and_prefer_hpc(self):
-        old = release("hpc-1234567890abcdef")
-        hpc = release("hpc-aaaabbbbccccdddd", 2)
+    def test_multiple_pages_preserve_history_and_prefer_pinned(self):
+        old = release("pinned-1234567890abcdef")
+        pinned = release("pinned-aaaabbbbccccdddd", 2)
         custom = release("custom-1122334455667788-54321", 3)
         upstream = release("upstream-1234567890abcdef", 4)
-        result = index([[hpc, upstream], [custom, hpc, old]])
-        self.assertEqual(result["latest"], hpc["tag_name"])
+        result = index([[pinned, upstream], [custom, pinned, old]])
+        self.assertEqual(result["latest"], pinned["tag_name"])
         self.assertEqual([item["channel"] for item in result["releases"]],
-                         ["upstream", "custom", "hpc", "hpc"])
+                         ["upstream", "custom", "pinned", "pinned"])
         self.assertEqual(result["releases"][0]["providers"],
                          {"hashicorp/random": "3.7.2", "extra/clock": "1.2.3"})
         self.assertIsNone(index([[custom]])["latest"])
 
     def test_ignore_unpublished_incomplete_and_unrelated_releases(self):
-        tag = "hpc-1234567890abcdef"
+        tag = "pinned-1234567890abcdef"
         missing = release(tag)
         missing["assets"].pop()
         empty = release(tag)
@@ -46,7 +46,7 @@ class ReleaseIndexTests(unittest.TestCase):
             self.assertEqual(index(pages), {"latest": None, "releases": []})
 
     def test_links_use_only_trusted_origin(self):
-        tag = "hpc-1234567890abcdef"
+        tag = "pinned-1234567890abcdef"
         record = release(tag, html_url="https://invalid.example")
         record["assets"][0]["browser_download_url"] = "https://invalid.example/bin"
         result = index([[record]])["releases"][0]
@@ -56,8 +56,29 @@ class ReleaseIndexTests(unittest.TestCase):
             self.assertEqual(result[key], f"{base}/download/{tag}/{name}")
 
     def test_newer_archive_preserves_default(self):
-        hpc = release("hpc-1234567890abcdef")
+        pinned = release("pinned-1234567890abcdef")
         archive = release("archive-b6cdbc446621c320", 2)
-        result = index([[hpc, archive]])
-        self.assertEqual(result["latest"], hpc["tag_name"])
+        result = index([[pinned, archive]])
+        self.assertEqual(result["latest"], pinned["tag_name"])
         self.assertEqual(result["releases"][0]["tag"], archive["tag_name"])
+        self.assertEqual(result["releases"][0]["downloads"], {})
+
+    def test_exact_standalone_downloads(self):
+        tag = "pinned-1234567890abcdef"
+        record = release(tag)
+        base = f"https://github.com/slawak/opentofu-sandbox-enabled/releases/download/{tag}"
+        files = {"amd64": "terraform-provider-random_3.7.2_linux_amd64.tar.gz",
+                 "arm64": "terraform-provider-random_3.7.2_linux_arm64.tar.gz"}
+        for name in [*files.values(), "terraform-provider-clock_1.2.3_linux_amd64.tar.gz",
+                     "terraform-provider-clock_1.2.4_linux_arm64.tar.gz"]:
+            record["assets"].append({"name": name, "state": "uploaded", "size": 1})
+        item = index([[record]])["releases"][0]
+        self.assertEqual(item["downloads"], {
+            "hashicorp/random": {arch: f"{base}/{name}" for arch, name in files.items()}
+        })
+        arm64 = next(asset for asset in record["assets"] if asset["name"] == files["arm64"])
+        for key, value in [("size", 0), ("state", "starter")]:
+            with self.subTest(key=key):
+                original, arm64[key] = arm64[key], value
+                self.assertEqual(index([[record]])["releases"][0]["downloads"], {})
+                arm64[key] = original

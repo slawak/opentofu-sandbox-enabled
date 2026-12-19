@@ -12,7 +12,7 @@ ASSETS = {
     "checksums": "SHA256SUMS",
     "manifest": "providers.json",
 }
-TAG = re.compile(r"(?:(?:hpc|upstream|archive)-[0-9a-f]{16}|custom-[0-9a-f]{16}-[0-9]+)")
+TAG = re.compile(r"(?:(?:pinned|upstream|archive)-[0-9a-f]{16}|custom-[0-9a-f]{16}-[0-9]+)")
 PROVIDER = re.compile(
     r"- \[([a-z0-9-]+/[a-z0-9-]+) v([0-9]+\.[0-9]+\.[0-9]+)\]"
     r"\(https://github\.com/[a-zA-Z0-9-]+/[a-zA-Z0-9._-]+/tree/[0-9a-f]{40}\)"
@@ -39,9 +39,20 @@ def entry(release):
     if not providers:
         return None
 
+    # Older releases have only bundle assets. Advertise a standalone provider
+    # only when both architectures are available for the exact listed version.
+    downloads = {}
+    for source, version in providers.items():
+        name = source.split("/")[1]
+        files = {arch: f"terraform-provider-{name}_{version}_linux_{arch}.tar.gz"
+                 for arch in ("amd64", "arm64")}
+        if assets.issuperset(files.values()):
+            downloads[source] = {arch: f"{BASE}/download/{tag}/{filename}"
+                                 for arch, filename in files.items()}
+
     return {
         "tag": tag, "channel": tag.split("-")[0], "published": published,
-        "providers": providers, "url": f"{BASE}/tag/{tag}",
+        "providers": providers, "downloads": downloads, "url": f"{BASE}/tag/{tag}",
         **{key: f"{BASE}/download/{tag}/{name}" for key, name in ASSETS.items()},
     }
 
@@ -55,7 +66,7 @@ def index(pages):
             if item:
                 by_tag[item["tag"]] = item
     items = sorted(by_tag.values(), key=lambda item: item["published"], reverse=True)
-    latest = next((item["tag"] for item in items if item["channel"] == "hpc"), None)
+    latest = next((item["tag"] for item in items if item["channel"] == "pinned"), None)
     return {"latest": latest, "releases": items}
 
 

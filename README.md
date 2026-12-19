@@ -12,22 +12,35 @@ Both processes need permission to use loopback.
 
 ## Install in a new session
 
-Check the versions in [the release manifest](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers.json)
-against your project. Download the [installer](install.sh), review it, and run it
-in Bash from your project directory. It selects the Linux architecture, verifies
-the archive against the release's SHA256SUMS, and prints the path to the generated
-config. You need curl, GNU tar and coreutils. No Go toolchain is required.
+Choose **Individual providers** on the [download page](https://slawak.github.io/opentofu-sandbox-enabled/).
+Each row has its own version picker and Linux AMD64 and ARM64 downloads.
+Choose **Full bundle** to configure all providers in one step. Match the
+provider versions to `.terraform.lock.hcl` before using either option.
+
+The [installer](install.sh) detects your Linux architecture, verifies the
+archive against the release's SHA256SUMS, and prints a config path. You need
+Bash, curl, GNU tar and coreutils. Review the installer before use.
+For example, to install only Random from the default release, run this from
+your project directory.
 
 ```bash
 url=https://slawak.github.io/opentofu-sandbox-enabled/install.sh
 setup=$(mktemp ./.provider-setup.XXXXXXXX) &&
 curl -fsSL "$url" -o "$setup" &&
-TF_CLI_CONFIG_FILE=$(bash "$setup") &&
+TF_CLI_CONFIG_FILE=$(PROVIDER=random PROVIDER_VERSION=3.9.1 bash "$setup") &&
 rm -f -- "$setup" &&
 export TF_CLI_CONFIG_FILE
 
-terraform validate            # or tofu validate -no-tests for HPC
+terraform validate            # or tofu validate
 ```
+
+Set `PROVIDER` to a provider type such as `random` or `azurerm`. The optional
+`PROVIDER_VERSION` rejects a mismatch before downloading the archive.
+Use `RELEASE_TAG` to select an exact release from the [index](https://slawak.github.io/opentofu-sandbox-enabled/releases.json).
+Omit both provider variables for the full bundle. Each run produces a separate
+config. To combine standalone archives, extract them into separate directories,
+run each `configure.sh`, and combine the generated address lines in one
+`dev_overrides` block.
 
 The installer uses a private temporary directory, falling back to the project’s
 `.terraform` directory when no writable temporary directory exists. If temporary
@@ -41,9 +54,10 @@ TF_CLI_CONFIG_FILE=$(RELEASE_TAG=archive-b6cdbc446621c320 bash ./install.sh) &&
 export TF_CLI_CONFIG_FILE
 ```
 
-For manual installation, download [AMD64](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz)
+For manual installation, choose a standalone archive and its **SHA256SUMS**
+link on Pages. The latest full bundle is available for [AMD64](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-amd64.tar.gz)
 or [ARM64](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/providers-linux-arm64.tar.gz)
-and [SHA256SUMS](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/SHA256SUMS).
+with its [SHA256SUMS](https://github.com/slawak/opentofu-sandbox-enabled/releases/latest/download/SHA256SUMS).
 Verify with `sha256sum --check --ignore-missing SHA256SUMS` in the download
 directory. Extract into an empty folder and run its `configure.sh`. Export
 the absolute path it prints as `TF_CLI_CONFIG_FILE`. Repeat after moving the folder.
@@ -52,20 +66,20 @@ the absolute path it prints as `TF_CLI_CONFIG_FILE`. Repeat after moving the fol
 
 [GitHub Actions](https://github.com/slawak/opentofu-sandbox-enabled/actions/workflows/providers.yml)
 checks both sets of versions every Monday at 05:17 UTC and on build-related
-changes to `main`. Published bundles are retained under separate tags.
-The installer defaults to the latest HPC release. Select any other release
-by tag. Each bundle contains the exact versions and source commits.
+changes to `main`. Releases are retained under separate tags. Each one
+includes individual archives and a complete bundle for both architectures,
+a manifest with source commits, and checksums. Downloads include the selected
+binaries, notices and a relocatable configuration script.
 
 | Channel | Version selection | Publication |
 | --- | --- | --- |
-| HPC | [HPC's current dependency lock](https://github.com/slawak/hpc-azure/blob/main/infra/.terraform.lock.hcl) plus the other catalog pins | Default release |
+| Pinned | Exact versions and commits in [providers.json](providers.json) | Default release |
 | Upstream | Newest stable `vX.Y.Z` tag of each registered provider, including major versions | Opt-in prerelease |
 | Custom | Exact requested versions plus remaining catalog pins | Opt-in prerelease with its own run ID |
 
 The two automatic checks skip bundles already published for the same provider
-commits and build scripts. A new locked provider needs a matching catalog entry.
-Missing versions or moved catalog tags stop the build. No changes are written
-to the HPC repository. A provider with an incompatible major version can still
+commits and build scripts. Missing versions or moved catalog tags stop the build.
+A provider with an incompatible major version can still
 start successfully, so check project compatibility before switching releases.
 
 ## Build a specific version
@@ -118,7 +132,7 @@ These replace the catalog. An omitted package defaults to `.`.
 
 - The builder patches a disposable copy of the selected go-plugin sources,
   including vendored dependencies, and checks the linked module. To produce a
-  relocatable archive, run `TARGET_ARCH=amd64 ./scripts/package.sh` or use
+  full bundle and individual archives, run `TARGET_ARCH=amd64 ./scripts/package.sh` or use
   `arm64`. Test it on a matching Linux host with `TARGET_ARCH=amd64 ./tests/release.sh`.
   The tests request every provider schema, check forced and fallback TCP
   handshakes, and run local-only plans with both CLIs.
@@ -130,5 +144,5 @@ These replace the catalog. An omitted package defaults to `.`.
 - If the listener starts but the CLI cannot connect, try `PLUGIN_FORCE_TCP=1`.
   Cloud API and registry access still depend on the sandbox's network policy.
   Restore the previous config or run `unset TF_CLI_CONFIG_FILE` when done.
-- The HPC module uses Terraform-specific mock tests. Use `terraform test` to
-  run those tests and `tofu validate -no-tests` to validate the module in OpenTofu.
+- For Terraform-specific test syntax, use `terraform test` to run the tests
+  and `tofu validate -no-tests` to check the configuration with OpenTofu.
