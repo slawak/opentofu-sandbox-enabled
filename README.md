@@ -32,10 +32,12 @@ terraform validate            # or tofu validate -no-tests for HPC
 The installer uses a private temporary directory, falling back to the project’s
 `.terraform` directory when no writable temporary directory exists. If temporary
 storage is mounted `noexec`, pass an empty executable directory as the first
-argument. For an older build, copy its exact tag from the releases list.
+argument. For an older build, copy its exact tag from the releases list. This
+example uses the [AzureRM 4.50.0 archive](https://github.com/slawak/opentofu-sandbox-enabled/releases/tag/archive-b6cdbc446621c320)
+with Random 3.7.2, from a checkout of this repository.
 
 ```bash
-TF_CLI_CONFIG_FILE=$(RELEASE_TAG="$tag" bash ./install.sh /path/to/empty-dir) &&
+TF_CLI_CONFIG_FILE=$(RELEASE_TAG=archive-b6cdbc446621c320 bash ./install.sh) &&
 export TF_CLI_CONFIG_FILE
 ```
 

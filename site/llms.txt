@@ -6,6 +6,7 @@
 
 - [Machine-readable releases](https://slawak.github.io/opentofu-sandbox-enabled/releases.json) lists complete releases newest first. Each record includes tag, channel, published, providers, amd64, arm64, checksums, manifest and url. The providers object maps namespace/name to version. The latest field identifies the default HPC release.
 - [GitHub Releases](https://github.com/slawak/opentofu-sandbox-enabled/releases) contains the original archives and checksum files.
+- [AzureRM 4.50.0 archive](https://github.com/slawak/opentofu-sandbox-enabled/releases/tag/archive-b6cdbc446621c320) is available with Random 3.7.2 under the tag archive-b6cdbc446621c320.
 - [Builds and manual requests](https://github.com/slawak/opentofu-sandbox-enabled/actions/workflows/providers.yml) accepts exact versions such as azurerm=4.50.0,random=3.7.2 from repository maintainers.
 - [Source and local build instructions](https://github.com/slawak/opentofu-sandbox-enabled) cover adding providers, custom builds and version tracking.
 

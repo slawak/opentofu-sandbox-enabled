@@ -2,8 +2,8 @@
   {
     "source": "hashicorp/azurerm",
     "repo": "hashicorp/terraform-provider-azurerm",
-    "version": "4.50.0",
-    "sha": "211156b6c9c3c4721a2a4631998a6bd08433a9ee"
+    "version": "5.16.0",
+    "sha": "187f8bf14f3854a60d47942ec23f9fd979e011d1"
   },
   {
     "source": "hashicorp/random",

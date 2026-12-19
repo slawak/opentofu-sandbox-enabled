@@ -54,3 +54,10 @@ class ReleaseIndexTests(unittest.TestCase):
         self.assertEqual(result["url"], f"{base}/tag/{tag}")
         for key, name in ASSETS.items():
             self.assertEqual(result[key], f"{base}/download/{tag}/{name}")
+
+    def test_newer_archive_preserves_default(self):
+        hpc = release("hpc-1234567890abcdef")
+        archive = release("archive-b6cdbc446621c320", 2)
+        result = index([[hpc, archive]])
+        self.assertEqual(result["latest"], hpc["tag_name"])
+        self.assertEqual(result["releases"][0]["tag"], archive["tag_name"])

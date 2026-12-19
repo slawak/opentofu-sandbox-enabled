@@ -11,7 +11,7 @@ on:
       - tests/installer.sh
       - .github/workflows/pages.yml
   workflow_run:
-    workflows: ["Build and release providers", "Preserve AzureRM 4.50.0 from the initial build"]
+    workflows: ["Build and release providers"]
     branches: [main]
     types: [completed]
   workflow_dispatch:

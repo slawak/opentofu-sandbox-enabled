@@ -86,7 +86,7 @@ manualLink();
 commands();
 
 async function loadReleases() {
-  const response = await fetch('releases.json');
+  const response = await fetch('releases.json', {cache: 'no-cache'});
   if (!response.ok) throw new Error('Release index unavailable');
   const data = await response.json();
   catalog = data.releases;
@@ -95,9 +95,14 @@ async function loadReleases() {
   const requested = params.get('release') || data.latest;
   for (const item of catalog) {
     const name = (item.tag === data.latest ? 'Latest ' : '') + channelNames[item.channel];
-    const label = name + " · " + item.published.slice(0, 10) + " · " + item.tag.split("-")[1].slice(0, 5);
+    const azure = item.providers['hashicorp/azurerm'];
+    const version = azure ? 'AzureRM ' + azure : item.published.slice(0, 10);
+    const similar = catalog.filter(other => other.channel === item.channel &&
+      other.providers['hashicorp/azurerm'] === azure);
+    const label = name + ' · ' + version + (similar.length > 1 ? ' · ' + item.tag.slice(-6) : '');
     const option = new Option(label, item.tag);
-    option.title = item.tag + ' — ' + Object.entries(item.providers).map(([key,v]) => key.split('/')[1] + ' ' + v).join(', ');
+    option.title = item.published.slice(0, 10) + ' · ' + item.tag + ' — ' +
+      Object.entries(item.providers).map(([key,v]) => key.split('/')[1] + ' ' + v).join(', ');
     select.add(option);
   }
   select.disabled = false;
